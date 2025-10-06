@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Adote um Monstro Virtual</title>
+  <meta name="description" content="Crie, cuide e brinque com seu monstrinho virtual. Progresso salvo no localStorage." />
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#7c3aed;
+      --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.04);
+      --success:#10b981;
+      --danger:#ef4444;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(124,58,237,0.12), transparent),
+                  linear-gradient(180deg,var(--bg), #071026);
+      color:#e6eef8;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;align-items:center;justify-content:center;padding:32px;
+    }
+
+    .container{
+      width:100%;max-width:1100px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+      border-radius:18px;padding:22px;display:grid;grid-template-columns:380px 1fr;gap:22px;box-shadow:0 10px 30px rgba(2,6,23,0.7);
+    }
+
+    /* Left column: preview */
+    .card{
+      background:var(--card);padding:18px;border-radius:14px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:flex-start;
+    }
+
+    .monster-stage{width:320px;height:320px;display:flex;align-items:center;justify-content:center;position:relative}
+
+    /* Simple cute monster using SVG */
+    .monster-svg{width:260px;height:260px;transition:transform .5s ease}
+    .monster-svg.happy{transform:translateY(-6px) scale(1.03)}
+
+    .controls{width:100%;display:flex;gap:8px}
+    button{cursor:pointer;border:0;padding:10px 12px;border-radius:10px;background:var(--glass);color:var(--muted);font-weight:600}
+    button.primary{background:linear-gradient(90deg,var(--accent), #4f46e5);color:white}
+    button.positive{background:linear-gradient(90deg,var(--success), #059669);color:white}
+    button.small{padding:8px 10px;border-radius:8px}
+
+    .meta{width:100%;display:flex;flex-direction:column;gap:8px}
+    label{font-size:13px;color:var(--muted)}
+    input[type=text], select, input[type=date]{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:10px;border-radius:10px;color:inherit}
+
+    .stat-row{display:flex;gap:10px;align-items:center}
+    .meter{flex:1;height:12px;background:rgba(255,255,255,0.04);border-radius:8px;overflow:hidden}
+    .meter > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent), #06b6d4);width:10%}
+
+    /* Right column: actions & history */
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:18px;border-radius:14px;min-height:380px;display:flex;flex-direction:column}
+    .panel h2{margin:0 0 6px 0}
+    .row{display:flex;gap:8px;align-items:center}
+
+    .log{margin-top:12px;flex:1;overflow:auto;padding:8px;border-radius:10px;background:rgba(255,255,255,0.02)}
+    .log p{margin:6px 0;font-size:14px;color:var(--muted)}
+
+    .tiny{font-size:12px;color:var(--muted)}
+    .footer{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
+
+    .muted{color:var(--muted)}
+
+    /* Responsive */
+    @media (max-width:900px){
+      .container{grid-template-columns:1fr;}
+      .monster-stage{width:100%;height:240px}
+    }
+  </style>
+</head>
+<body>
+  <main class="container" role="main">
+    <!-- PREVIEW / CREATION -->
+    <section class="card" aria-label="Criação e visualização do monstrinho">
+      <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:18px">Adote seu Monstro</strong>
+        <div class="tiny muted">Progresso salvo automaticamente</div>
+      </div>
+
+      <div class="monster-stage" aria-hidden="false">
+        <!-- SVG monster: color variables will be set by JS to change main color -->
+        <svg id="monster" class="monster-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-label="Monstrinho">
+          <defs>
+            <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+              <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#000" flood-opacity="0.35"/>
+            </filter>
+          </defs>
+          <g filter="url(#shadow)">
+            <!-- body -->
+            <ellipse id="body" cx="100" cy="104" rx="70" ry="62" fill="#7c3aed" />
+            <!-- left eye -->
+            <circle id="eyeL" cx="74" cy="86" r="16" fill="#fff" />
+            <circle id="pupilL" cx="74" cy="90" r="6" fill="#081225" />
+            <!-- right eye -->
+            <circle id="eyeR" cx="126" cy="86" r="16" fill="#fff" />
+            <circle id="pupilR" cx="126" cy="90" r="6" fill="#081225" />
+            <!-- mouth shapes: different moods by changing d attribute -->
+            <g id="mouth" transform="translate(100,124)">
+              <path id="mouthPath" d="M -28 0 C -14 18 14 18 28 0" stroke="#081225" stroke-width="4" fill="none" stroke-linecap="round" />
+            </g>
+            <!-- horn -->
+            <path id="horn" d="M100 35 L86 12 L114 12 Z" fill="#ffd166" />
+            <!-- blush -->
+            <ellipse cx="54" cy="103" rx="9" ry="6" fill="#ffb4c3" opacity="0.6" />
+            <ellipse cx="146" cy="103" rx="9" ry="6" fill="#ffb4c3" opacity="0.6" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="meta" style="width:100%;">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div style="flex:1">
+            <label for="name">Nome</label>
+            <input id="name" type="text" placeholder="Escolha um nome..." maxlength="20" />
+          </div>
+          <div style="width:110px">
+            <label for="color">Cor</label>
+            <input id="color" type="color" value="#7c3aed" aria-label="Escolher cor do monstro" />
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;">
+          <div style="flex:1">
+            <label for="mood">Humor inicial</label>
+            <select id="mood">
+              <option value="happy">Feliz</option>
+              <option value="neutral">Neutro</option>
+              <option value="sad">Triste</option>
+              <option value="sleepy">Sonolento</option>
+            </select>
+          </div>
+          <div style="width:150px">
+            <label>Idade</label>
+            <div class="tiny muted">calculada automaticamente</div>
+          </div>
+        </div>
+
+        <div class="stat-row" style="margin-top:6px">
+          <div style="width:120px;font-size:13px">Humor</div>
+          <div class="meter" aria-hidden="true"><i id="moodMeter" style="width:60%"></i></div>
+          <div id="moodVal" class="tiny" style="width:48px;text-align:right">60%</div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button id="feed" class="positive">Alimentar</button>
+          <button id="play" class="primary">Brincar</button>
+          <button id="sleep" class="small">Cochilar</button>
+          <button id="rename" class="small">Salvar nome</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="reset" class="small">Reiniciar</button>
+          <button id="export" class="small">Exportar (JSON)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIONS / LOG -->
+    <aside class="panel" aria-label="Painel de ações">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2 id="title">Olá — adote um monstrinho!</h2>
+          <div class="tiny muted">Interaja para ver mudanças de humor e registrar eventos.</div>
+        </div>
+        <div class="tiny muted">Versão 1.0</div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <input id="note" type="text" placeholder="Anote algo..." style="flex:1" />
+        <button id="addNote" class="small">Adicionar</button>
+      </div>
+
+      <div class="log" id="log" aria-live="polite" aria-atomic="false">
+        <!-- logs aparecerão aqui -->
+      </div>
+
+      <div class="footer">
+        <div class="tiny muted">Último evento: <span id="lastEvent">—</span></div>
+        <div style="display:flex;gap:8px">
+          <button id="load" class="small">Carregar</button>
+          <button id="clearLocal" class="small">Apagar local</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // --- Estado padrão ---
+    const defaultState = {
+      name: '',
+      color: '#7c3aed',
+      moodScore: 60, // 0..100
+      mood: 'neutral',
+      createdAt: new Date().toISOString(),
+      logs: []
+    };
+
+    // --- Elementos ---
+    const els = {
+      name: document.getElementById('name'),
+      color: document.getElementById('color'),
+      mood: document.getElementById('mood'),
+      moodMeter: document.getElementById('moodMeter'),
+      moodVal: document.getElementById('moodVal'),
+      monster: document.getElementById('monster'),
+      body: document.getElementById('body'),
+      pupilL: document.getElementById('pupilL'),
+      pupilR: document.getElementById('pupilR'),
+      mouthPath: document.getElementById('mouthPath'),
+      title: document.getElementById('title'),
+      log: document.getElementById('log'),
+      lastEvent: document.getElementById('lastEvent'),
+      feed: document.getElementById('feed'),
+      play: document.getElementById('play'),
+      sleep: document.getElementById('sleep'),
+      rename: document.getElementById('rename'),
+      reset: document.getElementById('reset'),
+      exportBtn: document.getElementById('export'),
+      addNote: document.getElementById('addNote'),
+      note: document.getElementById('note'),
+      load: document.getElementById('load'),
+      clearLocal: document.getElementById('clearLocal')
+    };
+
+    // Load from localStorage
+    function loadState(){
+      try{
+        const raw = localStorage.getItem('monsterState');
+        if(raw){
+          const parsed = JSON.parse(raw);
+          return Object.assign({}, defaultState, parsed);
+        }
+      }catch(e){console.warn('Erro ao carregar estado',e);}
+      return {...defaultState};
+    }
+
+    function saveState(){
+      try{
+        localStorage.setItem('monsterState', JSON.stringify(state));
+      }catch(e){console.warn('save error',e)}
+    }
+
+    // --- Estado atual ---
+    let state = loadState();
+
+    // Renderiza tudo com base no estado
+    function render(){
+      els.name.value = state.name;
+      els.color.value = state.color;
+      els.mood.value = state.mood;
+      els.title.textContent = state.name ? `${state.name} — seu monstrinho` : 'Olá — adote um monstrinho!';
+
+      // color body
+      els.body.setAttribute('fill', state.color);
+
+      // update mood meter
+      els.moodMeter.style.width = Math.max(0, Math.min(100, state.moodScore)) + '%';
+      els.moodVal.textContent = Math.round(state.moodScore) + '%';
+
+      // mouth shape depending on moodScore
+      const s = state.moodScore;
+      if(s >= 70){
+        // big smile
+        els.mouthPath.setAttribute('d', 'M -28 2 C -14 30 14 30 28 2');
+        els.monster.classList.add('happy');
+      } else if(s >= 40){
+        els.mouthPath.setAttribute('d', 'M -22 6 C -10 12 10 12 22 6');
+        els.monster.classList.remove('happy');
+      } else if(s >= 15){
+        // small straight mouth
+        els.mouthPath.setAttribute('d', 'M -16 6 C -8 6 8 6 16 6');
+        els.monster.classList.remove('happy');
+      } else {
+        // sad
+        els.mouthPath.setAttribute('d', 'M -28 10 C -14 -12 14 -12 28 10');
+        els.monster.classList.remove('happy');
+      }
+
+      // Log
+      renderLog();
+      saveState();
+    }
+
+    function renderLog(){
+      els.log.innerHTML = '';
+      const logs = (state.logs || []).slice().reverse();
+      if(logs.length === 0){
+        els.log.innerHTML = '<p class="muted">Sem eventos ainda — interaja com seu monstrinho!</p>';
+        els.lastEvent.textContent = '—';
+        return;
+      }
+      logs.slice(0,60).forEach(entry => {
+        const p = document.createElement('p');
+        p.textContent = `[${new Date(entry.at).toLocaleString()}] ${entry.text}`;
+        els.log.appendChild(p);
+      });
+      els.lastEvent.textContent = new Date(logs[0].at).toLocaleTimeString();
+    }
+
+    function addLog(text){
+      state.logs = state.logs || [];
+      const entry = {at:new Date().toISOString(), text};
+      state.logs.push(entry);
+      // keep last 200 events
+      if(state.logs.length>200) state.logs = state.logs.slice(-200);
+      renderLog();
+      saveState();
+    }
+
+    // --- Actions ---
+    function changeMood(delta, reason){
+      state.moodScore = Math.max(0, Math.min(100, state.moodScore + delta));
+      // set mood category
+      if(state.moodScore >= 70) state.mood = 'happy';
+      else if(state.moodScore >= 40) state.mood = 'neutral';
+      else if(state.moodScore >= 15) state.mood = 'sad';
+      else state.mood = 'very sad';
+
+      addLog(`${reason} (humor ${Math.round(state.moodScore)}%)`);
+      render();
+    }
+
+    // Event handlers
+    els.feed.addEventListener('click', ()=>{
+      changeMood(12, 'Alimentado — gostei!');
+      // playful pupil bounce
+      bounceEyes();
+    });
+
+    els.play.addEventListener('click', ()=>{
+      changeMood(18, 'Brincou e ficou animado!');
+      spinMonster();
+    });
+
+    els.sleep.addEventListener('click', ()=>{
+      changeMood(8, 'Cochilou um pouco');
+    });
+
+    els.rename.addEventListener('click', ()=>{
+      state.name = els.name.value.trim();
+      addLog(state.name ? `Nome salvo: ${state.name}` : 'Nome apagado');
+      render();
+    });
+
+    els.reset.addEventListener('click', ()=>{
+      if(confirm('Deseja realmente reiniciar e apagar dados locais?')){
+        state = {...defaultState, createdAt: new Date().toISOString()};
+        saveState();render();
+      }
+    });
+
+    els.exportBtn.addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'monstrinho.json'; document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      addLog('Exportou estado (JSON)');
+    });
+
+    els.addNote.addEventListener('click', ()=>{
+      const t = els.note.value.trim();
+      if(!t) return; addLog(`Nota: ${t}`); els.note.value = '';
+    });
+
+    els.load.addEventListener('click', ()=>{
+      state = loadState(); render(); addLog('Estado carregado do localStorage');
+    });
+
+    els.clearLocal.addEventListener('click', ()=>{
+      if(confirm('Apagar os dados locais do monstrinho?')){ localStorage.removeItem('monsterState'); state = {...defaultState, createdAt:new Date().toISOString()}; render(); addLog('Dados locais apagados'); }
+    });
+
+    // color change
+    els.color.addEventListener('input', (e)=>{
+      state.color = e.target.value; render(); addLog('Cor alterada');
+    });
+
+    els.mood.addEventListener('change', (e)=>{
+      const map = {happy:80, neutral:60, sad:30, sleepy:40};
+      state.mood = e.target.value;
+      state.moodScore = map[e.target.value] ?? state.moodScore;
+      addLog(`Humor inicial definido para ${e.target.value}`);
+      render();
+    });
+
+    els.name.addEventListener('keydown', (ev)=>{
+      if(ev.key === 'Enter'){ els.rename.click(); }
+    });
+
+    // --- Little animations ---
+    function bounceEyes(){
+      // move pupils slightly
+      const dx = (Math.random()*6 - 3);
+      const dy = (Math.random()*6 - 2);
+      els.pupilL.setAttribute('cx', 74 + dx);
+      els.pupilL.setAttribute('cy', 90 + dy);
+      els.pupilR.setAttribute('cx', 126 + dx);
+      els.pupilR.setAttribute('cy', 90 + dy);
+      setTimeout(()=>{ els.pupilL.setAttribute('cx', 74); els.pupilL.setAttribute('cy', 90); els.pupilR.setAttribute('cx', 126); els.pupilR.setAttribute('cy', 90); }, 400);
+    }
+
+    function spinMonster(){
+      els.monster.style.transition = 'transform .6s cubic-bezier(.2,.9,.3,1)';
+      els.monster.style.transform = 'rotate(10deg)';
+      setTimeout(()=>{ els.monster.style.transform = 'rotate(-8deg)'; }, 180);
+      setTimeout(()=>{ els.monster.style.transform = 'rotate(0deg)'; }, 360);
+    }
+
+    // auto decrease mood slowly to simulate care needs
+    setInterval(()=>{
+      // every minute decrease 1 point, but only if saved state exists
+      state.moodScore = Math.max(0, state.moodScore - 1);
+      // occasionally add log for low energy
+      if(state.moodScore % 20 === 0){ addLog('O monstrinho está sentindo falta de atenção...'); }
+      render();
+    }, 60_000);
+
+    // initial render
+    render();
+
+    // accessibility: keyboard shortcuts
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === 'f') els.feed.click();
+      if(e.key === 'p') els.play.click();
+    });
+
+    // touch interaction small: tap on monster to tickle
+    els.monster.addEventListener('click', ()=>{ changeMood(6, 'Foi acariciado/tocado!'); bounceEyes(); });
+
+    // Save on unload
+    window.addEventListener('beforeunload', saveState);
+  </script>
+</body>
+</html>
